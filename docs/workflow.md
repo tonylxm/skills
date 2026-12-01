@@ -10,6 +10,7 @@ Summary: no runner and no flow skills. Each skill ends with `Next: <step>`, you 
 | New client site | `grill-me` → `stack-defaults` → `project-starter` → Impeccable (`init`, `document`) → build → Impeccable `polish` and `audit` → `seo` → `browser-e2e` → `/ship` |
 | UI exploration | `prototype` (or Impeccable `generate`) → Impeccable `critique` → pick → `browser-e2e` → `/ship` |
 | Tiny tweak | Edit, `/ship`. No skill fires |
+| Small, low-risk feature (no auth, money, data, migrations) | `/ship` only. Its built-in review covers it. Risky areas use the Feature chain |
 | Mechanical change across many files | `/batch` |
 | Recurring check | `/loop` or `/schedule` |
 
@@ -24,6 +25,14 @@ One `docs/ROADMAP.md` per project (template: [project-starter/templates/ROADMAP.
 | Search, log triage, simple edits | Haiku (`scout` agent) |
 | Build and review | Sonnet (subagent default) |
 | Planning, design, hard debugging, final review | Opus (`reviewer` agent, or `/advisor`) |
+
+### Review and ship
+| Change | `/code-review` | `/ship` |
+|---|---|---|
+| Normal | Sonnet, default effort | Sonnet |
+| Risky (auth, money, data, migrations) | Sonnet, `high`, then `reviewer` agent (Opus) | Sonnet |
+
+`max` and `ultra` only on explicit request (costly, many subagents). `/ship` is mostly git and CI watching, so it doesn't need Opus.
 
 ## Goals and where they are covered
 | Goal | Covered by |
