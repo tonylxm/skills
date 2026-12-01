@@ -26,5 +26,12 @@ _As of {YYYY-MM-DD} · {geography} · {quick|deep}_
 - **Inferred:** {reading} (confidence: low/med/high)
 - **Option for us:** {what we could do about it}
 
+## Durability (if AI were 100x smarter and free)
+| Moat | Us | Competitor A | Competitor B | Evidence |
+|---|---|---|---|---|
+| {Network / Data / Trust / Legal / Money / Physical / Lock-in / Liability} | strong/weak/none | | | [n] |
+
+Weakest link: {one line}
+
 ## Sources
 1. {Title} — {URL} — accessed {date}
