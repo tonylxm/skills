@@ -26,7 +26,7 @@ Done means the acceptance criteria are met with fresh evidence. Evidence is the 
 - AI or agent behavior: [agent-evals.md](agent-evals.md).
 
 ## Test integrity
-Never change an existing test just to make code pass. When one fails, decide: implementation wrong, test wrong, requirement changed, or environment wrong. Change the test only for the second or third, and say why in the commit body.
+Never change an existing test just to make code pass. When one fails, decide: implementation wrong, test wrong, requirement changed, or environment wrong. Changing, skipping or deleting an existing test needs the user's OK, not just a reason. That covers changed assertions or expected values, added `skip` or `.only`, and loosened matchers. Unattended runs don't edit it: stop that item and report it as blocked with the test, the reason and the diff. New tests need no OK. Once approved, say why in the commit body. Enforced by the `protect-tests` hook and the CI test-diff guard ([harness](../../harness/README.md)).
 
 ## Review
 `/simplify`, then `/code-review` in a fresh context; add `/security-review` when auth, input handling, secrets, permissions or dependencies changed. Always review money, auth, user data, concurrency, external contracts and migrations, even for a one-character fix. Skip only for copy, styling, docs, or a refactor already covered by tests. Stamp each finding `blocker`, `major` or `nit`. Check each against the code: fix the real ones, dispute wrong ones with evidence, list what you left. For risky changes (auth, money, user data, migrations), have `reviewer` (Opus, fresh context) re-check every blocker and major before acting.
