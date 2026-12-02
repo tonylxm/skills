@@ -9,6 +9,7 @@ Summary: Claude Code config that belongs with the skills: model-routed subagents
 | [output-styles/lean.md](output-styles/lean.md) | Answer first, no filler, ends with `Next:` |
 | [hooks/notify.sh](hooks/notify.sh) | macOS alert on Stop and Notification (needs `jq`). Not wired: the desktop app already notifies, and `osascript` alerts are labelled Script Editor. Use it for terminal sessions only |
 | [hooks/protect-tests.sh](hooks/protect-tests.sh), [.ps1](hooks/protect-tests.ps1) | `PreToolUse` on `Edit\|Write\|MultiEdit`: returns `ask` when the target already exists and matches a test path (`*.test.*`, `*.spec.*`, `*Tests/**`, `tests/**`, `e2e/**`). New test files pass. Needs `jq` (bash) or `pwsh`. Edits made through the shell (`sed -i`, `>`, `rm`) bypass it, so the CI guard is the backstop. Wire it in every session, unlike `notify.sh`. On Windows use `pwsh -NoProfile -File <path>/protect-tests.ps1` as the command |
+| [ci/test-diff-guard.sh](ci/test-diff-guard.sh) | CI backstop for the hook, see Test-diff guard below |
 | [hooks/settings-snippet.json](hooks/settings-snippet.json) | Hooks and `outputStyle` to merge into `~/.claude/settings.json` |
 
 ## Model routing
@@ -27,6 +28,20 @@ Summary: Claude Code config that belongs with the skills: model-routed subagents
 5. Impeccable is installed as a user-level plugin, disabled globally and enabled per UI project (commands in the README). Remove the "lives on branch `v2`" line from `AGENTS.md`.
 6. Check how subagents are set to Sonnet today (`jq '.env' ~/.claude/settings.json`) before relying on `CLAUDE_CODE_SUBAGENT_MODEL`.
 7. Alerts: a Stop alert, an `idle_prompt` alert and the desktop app's own give 2 or 3 per turn. Drop `idle_prompt` or Stop after the dry run.
+
+## Test-diff guard
+`ci/test-diff-guard.sh [base-ref]` compares the PR with its base (default `origin/main`) and flags deleted test files, removed test cases, added skip/only, and changed or removed assertions in existing tests. New test files pass. It fails unless the PR has the `test-change-approved` label or that marker in its body. Heuristic and regex-based: a renamed test file or a reworded assertion also trips it, which is the point.
+
+```yaml
+- uses: actions/checkout@v7
+  with: { fetch-depth: 0 }
+- run: bash path/to/test-diff-guard.sh origin/${{ github.base_ref }}
+  env:
+    PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+    PR_BODY: ${{ github.event.pull_request.body }}
+```
+
+Re-run the job after adding the label (the `labeled` PR event also works as a trigger).
 
 ## Parallel runs
 `claude --bg "<prompt>" --name <ticket>` (or `/bg`, `/fork`) starts a background session. `claude agents` shows them all, `claude logs <name>` tails one, `--worktree` gives each its own branch. The hooks alert you when each one finishes.
