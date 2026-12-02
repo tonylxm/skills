@@ -30,3 +30,23 @@ Short job (under a week): build, smoke, contact form journey only. Anything with
 - Test what must not break: business rules, authorization, money. Not layout, copy or glue.
 - No coverage targets, no snapshot tests. [browser-e2e](../browser-e2e/SKILL.md) covers how it looks; Playwright conventions are in [browser-e2e/e2e.md](../browser-e2e/e2e.md).
 - Mock only at system boundaries ([mocking.md](mocking.md)).
+
+## Not worth a test
+- UI decisions (layout, copy, styling)
+- Duplicates of a test at another level
+- Mirrors of the code (the test restates the implementation)
+- Internal-call checks ("X was called with Y" on your own code)
+- Whole-structure equality (assert the fields that matter)
+- Framework wiring (that the router or ORM works)
+- Config values
+- Timing-dependent tests (sleeps, wall-clock races)
+
+A bug-repro test is kept only if it isn't on this list. Existing tests that are on it are listed as cleanup candidates, never deleted without asking.
+
+## Always tested
+- Contracts (API shapes, public interfaces)
+- Invariants
+- Auth and ownership
+- Money
+- External calls that are the outcome (webhook sent, email queued)
+- Areas with past escaped bugs
