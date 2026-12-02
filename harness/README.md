@@ -8,6 +8,7 @@ Summary: Claude Code config that belongs with the skills: model-routed subagents
 | [agents/reviewer.md](agents/reviewer.md) | Opus, fresh-context review of a diff |
 | [output-styles/lean.md](output-styles/lean.md) | Answer first, no filler, ends with `Next:` |
 | [hooks/notify.sh](hooks/notify.sh) | macOS alert on Stop and Notification (needs `jq`). Not wired: the desktop app already notifies, and `osascript` alerts are labelled Script Editor. Use it for terminal sessions only |
+| [hooks/protect-tests.sh](hooks/protect-tests.sh), [.ps1](hooks/protect-tests.ps1) | `PreToolUse` on `Edit\|Write\|MultiEdit`: returns `ask` when the target already exists and matches a test path (`*.test.*`, `*.spec.*`, `*Tests/**`, `tests/**`, `e2e/**`). New test files pass. Needs `jq` (bash) or `pwsh`. Edits made through the shell (`sed -i`, `>`, `rm`) bypass it, so the CI guard is the backstop. Wire it in every session, unlike `notify.sh`. On Windows use `pwsh -NoProfile -File <path>/protect-tests.ps1` as the command |
 | [hooks/settings-snippet.json](hooks/settings-snippet.json) | Hooks and `outputStyle` to merge into `~/.claude/settings.json` |
 
 ## Model routing
