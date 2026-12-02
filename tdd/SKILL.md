@@ -35,7 +35,9 @@ When the shape of that interface is itself in question (how deep the module is, 
 
 ## Rules of the loop
 
-- **Red before green.** Write the failing test first, run it on its own and see it fail for the expected reason, then write only enough code to pass it. Never write the test and the fix in the same step. If red was skipped, break the fix on purpose and confirm the test catches it. Don't anticipate future tests or add speculative features.
+- **Red before green.** Write the failing test first, run it on its own and see it fail for the expected reason, then write only enough code to pass it. Never write the test and the fix in the same step. For each AC test written after the code, break the behaviour once, confirm the test fails, then restore it. Don't anticipate future tests or add speculative features.
+- **Mutation score, not coverage, is the quality signal.** Optionally run Stryker on the money and date modules (a new dependency: ask first).
+- **Risky work (money, auth, data): write the AC tests in a subagent** that sees only the ACs and the public interface, not the implementation.
 - **Bug fixes start red.** Reproduce the bug as a failing test, then fix it.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
 - **Never weaken an existing test to go green.** A failing old test is evidence; see Test integrity in [conventions](../conventions/references/verify.md).
