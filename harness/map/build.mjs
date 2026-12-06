@@ -238,7 +238,9 @@ main.enter>*{animation:rise .22s ease-out}
 #panel{animation:slide .2s ease-out}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}}
 @keyframes slide{from{opacity:0;transform:translateX(24px)}}
-@media(max-width:719px){#panel{animation-name:sheet}@keyframes sheet{from{opacity:0;transform:translateY(24px)}}}
+#panel.closing{animation:slide-out .15s ease-in forwards}
+@keyframes slide-out{to{opacity:0;transform:translateX(24px)}}
+@media(max-width:719px){#panel{animation-name:sheet}#panel.closing{animation-name:sheet-out}@keyframes sheet{from{opacity:0;transform:translateY(24px)}}@keyframes sheet-out{to{opacity:0;transform:translateY(24px)}}}
 }
 </style>
 </head>
@@ -379,9 +381,18 @@ main.enter>*{animation:rise .22s ease-out}
 
   function renderPanel() {
     var p = $('panel'), n = byId[S.open];
-    p.hidden = $('scrim').hidden = !n;
+    $('scrim').hidden = !n;
     $('main').inert = !!n;
-    if (!n) { p.replaceChildren(); return; }
+    clearTimeout(p.timer);
+    p.classList.remove('closing');
+    if (!n) {
+      if (p.hidden) return;
+      var hide = function () { p.hidden = true; p.classList.remove('closing'); p.replaceChildren(); };
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) hide();
+      else { p.classList.add('closing'); p.timer = setTimeout(hide, 160); }
+      return;
+    }
+    p.hidden = false;
     var pinned = S.pins.indexOf(n.id) >= 0;
     p.replaceChildren(h('div', { class: 'wrap' },
       h('div', { class: 'kind' }, hubById[n.hub].title + (n.group === hubById[n.hub].title ? '' : ' · ' + n.group)),
