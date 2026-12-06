@@ -14,6 +14,8 @@ Summary: no runner and no flow skills. Each skill ends with `Next: <step>`, you 
 | Mechanical change across many files | `/batch` |
 | Recurring check | `/loop` or `/schedule` |
 
+`/ship` watches an open PR. Solo repos commit to `main` and have no PR, so skip `/ship` there. In Team repos, open the PR first (`gh pr create`), then `/ship`.
+
 A big mid-feature decision (schema, auth): `/advisor opus` from a Sonnet session.
 
 ## Roadmap
