@@ -274,6 +274,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed}
 th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 th{color:var(--muted);font-weight:600;width:20%}
 footer{max-width:1100px;margin:0 auto;padding:0 16px 24px;color:var(--muted);font-size:13px}
+@media(min-width:720px){body.has-panel{padding-right:420px}body.has-panel #tray{right:420px}}
 @media(max-width:719px){
 .stage{aspect-ratio:auto;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stage svg{display:none}
@@ -473,6 +474,7 @@ main.enter>*{animation:rise .22s ease-out}
 
   function renderPanel() {
     var p = $('panel'), n = byId[S.open];
+    document.body.classList.toggle('has-panel', !!n);
     clearTimeout(p.timer);
     p.classList.remove('closing');
     if (!n) {
