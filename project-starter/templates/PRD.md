@@ -3,7 +3,7 @@
 _{Who} struggles with {problem}. {Product} lets them {outcome}. MVP succeeds if {metric}._
 
 ## Users and problem
-- **Primary user:** {who, context}
+- **Primary user:** {one line} {UI projects: see [PRODUCT.md](../PRODUCT.md) for mindset and voice}
 - **Problem:** {pain, current workaround}
 - **Why now:** {one line, link to market research if it exists}
 
