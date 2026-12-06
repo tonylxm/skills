@@ -1,7 +1,7 @@
 {
   "hooks": {
     "PreToolUse": [
-      { "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "~/.agents/skills/harness/hooks/protect-tests.sh" }] }
+      { "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "~/.agents/skills/harness/hooks/protect-tests.sh" }, { "type": "command", "command": "~/.agents/skills/harness/hooks/protect-migrations.sh" }] }
     ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "~/.agents/skills/harness/hooks/notify.sh", "async": true }] }
