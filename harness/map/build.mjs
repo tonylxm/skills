@@ -249,9 +249,8 @@ img.ico{background:oklch(97% 0 0);padding:2px}
 .chip small{display:block;color:var(--muted);margin-top:2px}
 .chip.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .empty{color:var(--muted)}
-#scrim{position:fixed;inset:0;z-index:3}
 #panel{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--surface);border-left:1px solid var(--line);padding:20px;overflow:auto;box-shadow:-8px 0 32px oklch(0% 0 0/.12)}
-#panel[hidden],#scrim[hidden],#tray[hidden]{display:none}
+#panel[hidden],#tray[hidden]{display:none}
 #panel h2{font-size:22px;overflow-wrap:anywhere}
 #panel .kind{color:var(--muted);font-size:13px}
 #panel h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 6px}
@@ -315,8 +314,7 @@ main.enter>*{animation:rise .22s ease-out}
 </header>
 <main id="main"></main>
 <footer id="foot"></footer>
-<div id="scrim" hidden></div>
-<aside id="panel" role="dialog" aria-modal="true" aria-label="Details" hidden></aside>
+<aside id="panel" role="region" aria-label="Details" hidden></aside>
 <div id="tray" hidden></div>
 <script id="data" type="application/json">/*DATA*/</script>
 <script>
@@ -475,8 +473,6 @@ main.enter>*{animation:rise .22s ease-out}
 
   function renderPanel() {
     var p = $('panel'), n = byId[S.open];
-    $('scrim').hidden = !n;
-    $('main').inert = !!n;
     clearTimeout(p.timer);
     p.classList.remove('closing');
     if (!n) {
@@ -505,12 +501,17 @@ main.enter>*{animation:rise .22s ease-out}
   function markOn() {
     document.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-id') === S.open); });
   }
-  function openNode(id) { S.open = id; renderPanel(); markOn(); $('close').focus(); }
-  function closePanel() {
+  // The page stays live behind the panel, so picking another chip switches it in one click.
+  function openNode(id) {
+    var wasOpen = !!S.open;
+    S.open = id; renderPanel(); markOn();
+    if (!wasOpen) $('close').focus();
+  }
+  function closePanel(skipFocus) {
     var id = S.open;
     S.open = null; renderPanel(); markOn();
     var el = id && [].slice.call(document.querySelectorAll('.chip')).filter(function (c) { return c.getAttribute('data-id') === id; })[0];
-    if (el) el.focus();
+    if (el && skipFocus !== true) el.focus();
   }
   function togglePin(id) {
     var i = S.pins.indexOf(id), wasCmp = S.cmp;
@@ -522,11 +523,14 @@ main.enter>*{animation:rise .22s ease-out}
   // A changed hash re-renders through hashchange; an unchanged one needs the explicit render.
   function go(hub) {
     S.cmp = false; S.q = ''; $('q').value = '';
+    S.open = null; renderPanel();
     if (location.hash.slice(1) === hub) render(); else location.hash = hub;
   }
 
   $('home').addEventListener('click', function () { go(''); });
-  $('scrim').addEventListener('click', closePanel);
+  document.addEventListener('click', function (e) {
+    if (S.open && !e.target.closest('#panel, .chip, #tray, header')) closePanel(true);
+  });
   $('q').addEventListener('input', function (e) { S.q = e.target.value.trim(); render(); });
   window.addEventListener('hashchange', render);
   document.addEventListener('keydown', function (e) {
