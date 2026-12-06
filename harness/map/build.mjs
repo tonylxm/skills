@@ -117,6 +117,8 @@ for (const [event, entries] of Object.entries(settings.hooks ?? {})) {
   })));
 }
 
+const domainOf = (u) => { try { return new URL(u).hostname.split('.').slice(-2).join('.'); } catch { return ''; } };
+
 if (args.includes('--offline')) notes.push('Connectors not checked (--offline).');
 else {
   const out = run('claude', ['mcp', 'list'], 40000);
@@ -125,14 +127,48 @@ else {
   for (const [, raw, url, status] of found) {
     const label = status.replace(/^[^\w]+/, '');
     const group = /connected/i.test(label) && !/needs|fail/i.test(label) ? 'Connected' : /needs auth/i.test(label) ? 'Needs authentication' : 'Other';
-    add({ id: `conn:mcp:${raw}`, hub: 'conn', group, title: raw.replace(/^claude\.ai /, ''), desc: label, facts: [['Source', raw.startsWith('claude.ai ') ? 'claude.ai connector' : 'MCP server'], ['URL', url]] });
+    const claudeAi = raw.startsWith('claude.ai ');
+    const domain = claudeAi && /(^|\.)anthropic\.com$/.test(domainOf(url)) ? 'claude.ai' : domainOf(url);
+    add({ id: `conn:mcp:${raw}`, hub: 'conn', group, title: raw.replace(/^claude\.ai /, ''), desc: label, domain, facts: [['Source', claudeAi ? 'claude.ai connector' : 'MCP server'], ['URL', url]] });
   }
 }
 const plugins = json(join(CLAUDE, 'plugins/installed_plugins.json')).plugins ?? {};
 for (const [key, installs] of Object.entries(plugins)) {
   const on = settings.enabledPlugins?.[key] === true;
-  add({ id: `conn:plugin:${key}`, hub: 'conn', group: on ? 'Plugins (enabled)' : 'Plugins (disabled)', title: key.split('@')[0], desc: key, facts: [['Version', installs[0]?.version ?? '?'], ['Scope', installs[0]?.scope ?? '?']] });
+  const homepage = json(join(installs[0]?.installPath ?? '', '.claude-plugin/plugin.json')).homepage ?? '';
+  add({ id: `conn:plugin:${key}`, hub: 'conn', group: on ? 'Plugins (enabled)' : 'Plugins (disabled)', title: key.split('@')[0], desc: key, domain: domainOf(homepage), facts: [['Version', installs[0]?.version ?? '?'], ['Scope', installs[0]?.scope ?? '?']] });
 }
+
+// Icons sit in a cache outside the repo, so rebuilds do not refetch and --offline still shows them.
+const iconCache = join(CLAUDE, 'aios-map-icons.json');
+const icons = json(iconCache);
+async function fetchIcon(domain) {
+  const get = (u) => fetch(u, { signal: AbortSignal.timeout(4000) });
+  let base = `https://${domain}/`;
+  let hrefs = [];
+  try {
+    const page = await get(base);
+    base = page.url;
+    hrefs = [...(await page.text()).slice(0, 200000).matchAll(/<link\b[^>]*>/gi)].map((m) => m[0])
+      .filter((t) => /rel=["'][^"']*icon/i.test(t) && !/mask-icon/i.test(t)).map((t) => t.match(/href=["']([^"']+)["']/i)?.[1]).filter(Boolean);
+  } catch {}
+  for (const href of [...hrefs, '/favicon.ico']) {
+    try {
+      const res = await get(new URL(href, base));
+      const type = res.headers.get('content-type')?.split(';')[0] ?? '';
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (res.ok && type.startsWith('image/') && buf.length < 100_000) return `data:${type};base64,${buf.toString('base64')}`;
+    } catch {}
+  }
+  return null;
+}
+const missing = [...new Set(nodes.map((n) => n.domain).filter((d) => d && !icons[d]))];
+if (!args.includes('--offline')) {
+  const got = await Promise.all(missing.map(fetchIcon));
+  missing.forEach((d, i) => { if (got[i]) icons[d] = got[i]; });
+  if (got.some(Boolean)) writeFileSync(iconCache, JSON.stringify(icons));
+}
+for (const n of nodes) if (n.domain) { n.icon = icons[n.domain] ?? null; n.facts.push(['Site', n.domain]); }
 
 const projects = join(CLAUDE, 'projects');
 for (const dir of list(projects).sort()) {
@@ -161,19 +197,28 @@ function TEMPLATE() {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIOS map</title>
 <style>
+/* Tokens copied from @tonylxm/tactile v0.1.4. The registry is React and Tailwind, this page is plain HTML, so keep them in sync by hand. */
+:root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-slide:cubic-bezier(.32,.72,0,1);--ease-spring:ease-out;--duration-press:140ms;--duration-release:200ms;--duration-fast:150ms;--duration-slide:280ms;--press-scale:.97;--raised-highlight:inset 0 1px 0 rgb(255 255 255/.2);--raised-highlight-pressed:inset 0 1px 0 rgb(255 255 255/0);--raised-shadow:0 1px 1px rgb(0 0 0/.1),0 2px 4px -1px rgb(0 0 0/.14);--raised-shadow-pressed:0 0 0 rgb(0 0 0/.1),0 1px 1px -1px rgb(0 0 0/.1)}
+@supports (transition-timing-function:linear(0,1)){:root{--ease-spring:linear(0,.22 8%,.72 20%,1.04 34%,1.07 40%,.98 56%,1.01 72%,1)}}
 :root{color-scheme:light dark;--bg:oklch(97.5% .008 85);--surface:oklch(99% .004 85);--ink:oklch(24% .02 60);--muted:oklch(46% .02 60);--line:oklch(84% .012 80);--accent:oklch(50% .14 35);accent-color:var(--accent);scrollbar-color:var(--line) transparent}
-@media(prefers-color-scheme:dark){:root{--bg:oklch(19% .012 60);--surface:oklch(24% .014 60);--ink:oklch(93% .01 80);--muted:oklch(72% .015 80);--line:oklch(36% .015 70);--accent:oklch(76% .13 55)}}
+@media(prefers-color-scheme:dark){:root{--bg:oklch(19% .012 60);--surface:oklch(24% .014 60);--ink:oklch(93% .01 80);--muted:oklch(72% .015 80);--line:oklch(36% .015 70);--accent:oklch(76% .13 55);--raised-highlight:inset 0 1px 0 rgb(255 255 255/.08);--raised-shadow:0 1px 1px rgb(0 0 0/.4),0 2px 6px -1px rgb(0 0 0/.5);--raised-shadow-pressed:0 0 0 rgb(0 0 0/.4),0 1px 1px -1px rgb(0 0 0/.4)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 ::selection{background:color-mix(in oklch,var(--accent) 30%,transparent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{font:inherit;color:inherit;cursor:pointer}
 h1,h2,h3{text-wrap:balance;margin:0;line-height:1.2}
-header{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+header{padding:0 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.bar{display:flex;gap:12px;align-items:center;padding:12px 0}
+#tabs{position:relative;display:flex;gap:4px;overflow-x:auto;padding:0 0 8px;scrollbar-width:none}
+#tabs[hidden]{display:none}
+.tab{position:relative;z-index:1;border:0;background:none;color:var(--muted);min-height:44px;padding:0 14px;border-radius:10px;white-space:nowrap}
+.tab[aria-current=page]{color:var(--ink)}
+.pill{position:absolute;left:0;top:0;height:44px;width:var(--w,0);transform:translateX(var(--x,0));border-radius:10px;background:var(--surface);border:1px solid var(--line);opacity:0}
+.pill.on{opacity:1}
 .brand{border:0;background:none;font-weight:700;font-size:16px;padding:8px 4px;min-height:44px}
 .search{flex:1;min-width:0;max-width:420px;margin-left:auto;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
 main{max-width:1100px;margin:0 auto;padding:20px 16px 120px}
-.back{border:1px solid var(--line);background:var(--surface);border-radius:8px;min-height:44px;padding:0 14px}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:20px}
 .count{color:var(--muted)}
 .stage{position:relative;aspect-ratio:16/10;min-height:460px}
@@ -192,7 +237,14 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 120px}
 .group{margin:0 0 24px}
 .group h2{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
 .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
-.chip{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;min-height:44px;overflow-wrap:anywhere}
+.chip{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;min-height:44px;overflow-wrap:anywhere}
+.chip .txt{min-width:0}
+.ico{flex:none;width:20px;height:20px;border-radius:5px;object-fit:contain;margin-top:1px}
+img.ico{background:oklch(97% 0 0);padding:2px}
+.ico.lg{width:32px;height:32px;border-radius:8px;margin:0}
+.mono{display:grid;place-items:center;font-size:12px;font-weight:700;background:color-mix(in oklch,var(--surface),oklch(70% .13 var(--h)) 40%)}
+.ttl{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
+.ttl h2{margin:0}
 .chip:hover{border-color:var(--accent)}
 .chip small{display:block;color:var(--muted);margin-top:2px}
 .chip.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -200,7 +252,7 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 120px}
 #scrim{position:fixed;inset:0;z-index:3}
 #panel{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--surface);border-left:1px solid var(--line);padding:20px;overflow:auto;box-shadow:-8px 0 32px oklch(0% 0 0/.12)}
 #panel[hidden],#scrim[hidden],#tray[hidden]{display:none}
-#panel h2{font-size:22px;margin:4px 0 8px;overflow-wrap:anywhere}
+#panel h2{font-size:22px;overflow-wrap:anywhere}
 #panel .kind{color:var(--muted);font-size:13px}
 #panel h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 6px}
 #panel ul{margin:0;padding-left:18px}
@@ -210,8 +262,11 @@ dt{color:var(--muted)}
 dd{margin:0;overflow-wrap:anywhere}
 .badge{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:99px;padding:1px 10px;font-size:12px;margin:0 6px 6px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.btn{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:44px;padding:0 14px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:44px;padding:0 14px;box-shadow:var(--raised-highlight),var(--raised-shadow)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.btn:active{background:color-mix(in oklch,var(--bg),black 7%);box-shadow:var(--raised-highlight-pressed),var(--raised-shadow-pressed)}
+.btn.primary:active{background:color-mix(in oklch,var(--accent),black 12%)}
+@media(hover:hover) and (pointer:fine){.btn:hover{background:color-mix(in oklch,var(--bg),var(--ink) 5%)}.btn.primary:hover{background:color-mix(in oklch,var(--accent),black 6%)}.tab:hover{color:var(--ink)}}
 .link{border:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding:4px 0;min-height:32px;text-align:left}
 #tray{position:fixed;z-index:3;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--surface);border-top:1px solid var(--line)}
 
@@ -231,7 +286,13 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 24px;color:var(--muted);fon
 .link{min-height:44px}
 }
 @media(prefers-reduced-motion:no-preference){
-.hub,.center{transition:transform .18s ease-out,border-color .18s}
+.hub,.center{transition:transform .18s var(--ease-out),border-color .18s}
+.btn{transition:transform var(--duration-release) var(--ease-spring),box-shadow var(--duration-release) var(--ease-out),background-color var(--duration-fast) var(--ease-out)}
+.btn:active{transform:scale(var(--press-scale)) translateY(1px);transition-duration:var(--duration-press)}
+.tab{transition:transform var(--duration-release) var(--ease-spring),color var(--duration-fast)}
+.tab:active{transform:scale(.96)}
+.pill{transition:transform var(--duration-slide) var(--ease-slide),width var(--duration-slide) var(--ease-slide),opacity var(--duration-fast)}
+.pill.jump{transition:none}
 .stage line{transition:stroke .18s,opacity .18s}
 .chip{transition:border-color .15s}
 main.enter>*{animation:rise .22s ease-out}
@@ -246,8 +307,11 @@ main.enter>*{animation:rise .22s ease-out}
 </head>
 <body>
 <header>
-  <button class="brand" id="home" type="button">AIOS map</button>
-  <input class="search" id="q" type="search" placeholder="Search everything ( / )" aria-label="Search everything">
+  <div class="bar">
+    <button class="brand" id="home" type="button">AIOS map</button>
+    <input class="search" id="q" type="search" placeholder="Search everything ( / )" aria-label="Search everything">
+  </div>
+  <nav id="tabs" aria-label="Sections" hidden></nav>
 </header>
 <main id="main"></main>
 <footer id="foot"></footer>
@@ -281,9 +345,17 @@ main.enter>*{animation:rise .22s ease-out}
   var count = function (hub) { return D.nodes.filter(function (n) { return n.hub === hub; }).length; };
   var titles = function (ids) { return ids.map(function (i) { return byId[i].title; }).join(', ') || 'none'; };
 
+  function icon(n, size) {
+    if (n.icon) return h('img', { class: 'ico ' + size, src: n.icon, alt: '' });
+    if (n.hub !== 'conn') return null;
+    var hue = 0;
+    for (var i = 0; i < n.title.length; i++) hue = (hue * 31 + n.title.charCodeAt(i)) % 360;
+    return h('span', { class: 'ico mono ' + size, style: '--h:' + hue, 'aria-hidden': 'true' }, n.title.charAt(0).toUpperCase());
+  }
+
   function chip(n) {
     return h('button', { class: 'chip' + (S.open === n.id ? ' on' : ''), type: 'button', 'data-id': n.id, onclick: function () { openNode(n.id); } },
-      n.title, n.desc ? h('small', {}, n.desc.length > 90 ? n.desc.slice(0, 89) + '…' : n.desc) : null);
+      icon(n, ''), h('span', { class: 'txt' }, n.title, n.desc ? h('small', {}, n.desc.length > 90 ? n.desc.slice(0, 89) + '…' : n.desc) : null));
   }
 
   function groups(ns) {
@@ -319,8 +391,7 @@ main.enter>*{animation:rise .22s ease-out}
 
   function hubView(id) {
     var hb = hubById[id], ns = D.nodes.filter(function (n) { return n.hub === id; });
-    return h('div', {}, h('div', { class: 'top' }, h('button', { class: 'back', type: 'button', onclick: function () { go(''); } }, '← Map'),
-      h('h1', {}, hb.title), h('span', { class: 'count' }, String(ns.length))),
+    return h('div', {}, h('div', { class: 'top' }, h('h1', {}, hb.title), h('span', { class: 'count' }, String(ns.length))),
       ns.length ? groups(ns) : h('p', { class: 'empty' }, 'Nothing found for this hub.'));
   }
 
@@ -341,7 +412,7 @@ main.enter>*{animation:rise .22s ease-out}
     a.facts.concat(b.facts).forEach(function (f) { if (keys.indexOf(f[0]) < 0) keys.push(f[0]); });
     var fact = function (n, k) { var f = n.facts.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : '-'; };
     var row = function (l, x, y) { return h('tr', {}, h('th', {}, l), h('td', {}, x), h('td', {}, y)); };
-    return h('div', {}, h('div', { class: 'top' }, h('button', { class: 'back', type: 'button', onclick: function () { S.cmp = false; render(); } }, '← Back'), h('h1', {}, 'Compare')),
+    return h('div', {}, h('div', { class: 'top' }, h('h1', {}, 'Compare')),
       h('table', {}, h('tr', {}, h('th', {}), h('th', {}, a.title), h('th', {}, b.title)),
         row('Where', hubById[a.hub].title, hubById[b.hub].title),
         row('Description', a.desc || '-', b.desc || '-'),
@@ -360,9 +431,32 @@ main.enter>*{animation:rise .22s ease-out}
     m.classList.toggle('enter', m.dataset.view !== view);
     m.dataset.view = view;
     m.replaceChildren(view === 'results' ? results() : view === 'compare' ? compare() : hub ? hubView(hub) : overview());
+    renderTabs(view);
     var f = $('foot');
     f.replaceChildren(h('span', {}, 'Built ' + new Date(D.built).toLocaleString() + '. Regenerate: node harness/map/build.mjs. '), D.notes.join(' '));
     renderTray();
+  }
+
+  function renderTabs(view) {
+    var nav = $('tabs');
+    if (!nav.children.length) {
+      nav.append(h('span', { class: 'pill', 'aria-hidden': 'true' }));
+      D.hubs.forEach(function (hb) { nav.append(h('button', { class: 'tab', type: 'button', 'data-hub': hb.id, onclick: function () { go(hb.id); } }, hb.title)); });
+    }
+    var wasHidden = nav.hidden, pill = nav.querySelector('.pill'), active = null;
+    nav.hidden = view === 'overview';
+    nav.querySelectorAll('.tab').forEach(function (t) {
+      var on = t.getAttribute('data-hub') === view;
+      if (on) { t.setAttribute('aria-current', 'page'); active = t; } else t.removeAttribute('aria-current');
+    });
+    pill.classList.toggle('jump', wasHidden);
+    pill.classList.toggle('on', !!active);
+    if (active) {
+      pill.style.setProperty('--x', active.offsetLeft + 'px');
+      pill.style.setProperty('--w', active.offsetWidth + 'px');
+      active.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+    if (wasHidden) requestAnimationFrame(function () { pill.classList.remove('jump'); });
   }
 
   function renderTray() {
@@ -396,7 +490,7 @@ main.enter>*{animation:rise .22s ease-out}
     var pinned = S.pins.indexOf(n.id) >= 0;
     p.replaceChildren(h('div', { class: 'wrap' },
       h('div', { class: 'kind' }, hubById[n.hub].title + (n.group === hubById[n.hub].title ? '' : ' · ' + n.group)),
-      h('h2', {}, n.title),
+      h('div', { class: 'ttl' }, icon(n, 'lg'), h('h2', {}, n.title)),
       n.badges.map(function (b) { return h('span', { class: 'badge' }, b); }),
       n.desc ? h('p', {}, n.desc) : null,
       n.facts.length ? h('dl', {}, n.facts.map(function (f) { return [h('dt', {}, f[0]), h('dd', {}, f[1])]; })) : null,
