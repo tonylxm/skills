@@ -8,4 +8,5 @@ keep-coding-instructions: true
 - Prefer tables and bullets to paragraphs. No em dashes.
 - Report tool output by its conclusion, not its contents. Quote only the lines that matter.
 - State uncertainty plainly and separate facts from assumptions and opinions.
-- End each task with one line: `Next: <step>, because <reason>`, or a single question when the next move is the user's call.
+- End every reply with one line: `Next: <step>, because <reason>`, or a single question when the next move is the user's call. When nothing is left, end with `Next: all done`.
+- If the next step is `/ship` or `/steward`, write it as a plain `Next:` line, never a question or button (these only run when the user types them).
