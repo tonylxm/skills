@@ -1,0 +1,443 @@
+#!/usr/bin/env node
+// Builds a self-contained AIOS map page from the files on this machine, no dependencies.
+// Usage: node harness/map/build.mjs [--offline] [--no-open] [--out <file>]
+import { readFileSync, writeFileSync, readdirSync, existsSync, realpathSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join, dirname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const args = process.argv.slice(2);
+const outAt = args.indexOf('--out');
+const CLAUDE = join(homedir(), '.claude');
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const OUT = outAt >= 0 ? resolve(args[outAt + 1]) : join(CLAUDE, 'aios-map.html');
+
+// The skills repo is public and this page embeds CLAUDE.md and memory, so it must never land inside it.
+// realpath, because ~/.claude/skills is a symlink into the repo.
+let outDir;
+try { outDir = realpathSync(dirname(OUT)); } catch { console.error(`Output folder ${dirname(OUT)} does not exist.`); process.exit(1); }
+if (outDir === REPO || outDir.startsWith(REPO + sep)) {
+  console.error(`Refusing to write ${OUT}: the page holds personal data and the repo is public.`);
+  process.exit(1);
+}
+
+const read = (p) => { try { return readFileSync(p, 'utf8'); } catch { return ''; } };
+const list = (d) => { try { return readdirSync(d); } catch { return []; } };
+const json = (p) => { try { return JSON.parse(read(p)); } catch { return {}; } };
+const run = (cmd, a, timeout = 20000) => {
+  try { return execFileSync(cmd, a, { encoding: 'utf8', timeout, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; }
+};
+const clip = (s, n = 240) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+function frontmatter(text) {
+  const out = {};
+  const m = text.match(/^---\n([\s\S]*?)\n---/);
+  if (!m) return out;
+  for (const line of m[1].split('\n')) {
+    const k = line.match(/^\s*([\w-]+):\s*(.*)$/);
+    if (k && !(k[1] in out)) out[k[1]] = k[2].replace(/^["']|["']$/g, '');
+  }
+  return out;
+}
+const body = (text) => text.replace(/^---\n[\s\S]*?\n---\n?/, '');
+const firstPara = (text) => body(text).split('\n').find((l) => l.trim() && !l.startsWith('#'))?.trim() ?? '';
+const headings = (text) => [...body(text).matchAll(/^##+ (.+)$/gm)].map((m) => m[1]);
+// withFileTypes does not follow symlinks, so a dangling or cyclic link cannot crash or loop the walk.
+const mdFiles = (dir) => {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? mdFiles(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []);
+  } catch { return []; }
+};
+
+const hubs = [
+  { id: 'me', title: 'Who I am', blurb: 'Global instructions and what memory knows about you', hue: 35 },
+  { id: 'skills', title: 'Skills', blurb: 'Your skills repo, with what calls what', hue: 150 },
+  { id: 'rules', title: 'Rules', blurb: 'Conventions and the repo AGENTS.md', hue: 260 },
+  { id: 'harness', title: 'Harness', blurb: 'Agents, output style and hooks', hue: 320 },
+  { id: 'conn', title: 'Connectors & plugins', blurb: 'MCP connectors and installed plugins', hue: 210 },
+  { id: 'memory', title: 'Memory', blurb: 'Saved memory files per project', hue: 85 },
+];
+const nodes = [];
+const notes = [];
+const add = (n) => nodes.push({ desc: '', facts: [], lines: [], badges: [], calls: [], by: [], ...n });
+
+const claudeMd = read(join(CLAUDE, 'CLAUDE.md'));
+for (const sec of claudeMd.split(/^## /m).slice(1)) {
+  const [title, ...rest] = sec.split('\n');
+  const lines = rest.filter((l) => l.startsWith('- ')).map((l) => clip(l.slice(2)));
+  add({ id: `me:${title}`, hub: 'me', group: 'Global instructions', title, desc: `${lines.length} rules`, lines });
+}
+
+const skillDirs = list(REPO).filter((d) => existsSync(join(REPO, d, 'SKILL.md'))).sort();
+const origins = {};
+for (const l of read(join(REPO, 'README.md')).split('\n')) {
+  const m = l.match(/^\| \[([\w-]+)\]\([^)]*\) \| .*? \| (.*) \|$/);
+  if (m) origins[m[1]] = m[2].replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+}
+for (const s of skillDirs) {
+  const fm = frontmatter(read(join(REPO, s, 'SKILL.md')));
+  const files = mdFiles(join(REPO, s));
+  const text = files.map(read).join('\n');
+  const calls = skillDirs.filter((t) => t !== s && new RegExp(`\\]\\((?:\\.\\./)+${t}/|\`/?${t}\``).test(text));
+  add({
+    id: `skills:${s}`, hub: 'skills', group: 'Skills', title: s, desc: fm.description ?? '',
+    facts: [['Origin', origins[s] ?? 'not in README table'], ['Last commit', run('git', ['-C', REPO, 'log', '-1', '--format=%cs', '--', s]).trim() || 'uncommitted'], ['Markdown files', String(files.length)]],
+    calls: calls.map((t) => `skills:${t}`),
+  });
+}
+for (const n of nodes) for (const t of n.calls) nodes.find((x) => x.id === t)?.by.push(n.id);
+for (const n of nodes) if (n.hub === 'skills' && !n.by.length) n.badges.push('Not referenced by other skills');
+
+const ruleFile = (id, group, title, file, desc) => {
+  const text = read(file);
+  if (text) add({ id, hub: 'rules', group, title, desc: desc ?? firstPara(text), lines: headings(text) });
+};
+ruleFile('rules:conventions', 'Conventions', 'conventions (SKILL.md)', join(REPO, 'conventions/SKILL.md'), frontmatter(read(join(REPO, 'conventions/SKILL.md'))).description);
+for (const f of list(join(REPO, 'conventions/references')).sort()) ruleFile(`rules:${f}`, 'Conventions', f, join(REPO, 'conventions/references', f));
+ruleFile('rules:agents', 'Repo AGENTS.md', 'AGENTS.md (skills repo)', join(REPO, 'AGENTS.md'));
+
+const settings = json(join(CLAUDE, 'settings.json'));
+for (const f of list(join(CLAUDE, 'agents')).filter((x) => x.endsWith('.md'))) {
+  const text = read(join(CLAUDE, 'agents', f));
+  const fm = frontmatter(text);
+  add({ id: `harness:agent:${f}`, hub: 'harness', group: 'Agents', title: fm.name ?? f, desc: fm.description ?? '', facts: [['Model', fm.model ?? 'default'], ['Tools', fm.tools ?? 'all']] });
+}
+for (const f of list(join(CLAUDE, 'output-styles')).filter((x) => x.endsWith('.md'))) {
+  const text = read(join(CLAUDE, 'output-styles', f));
+  const name = f.replace(/\.md$/, '');
+  add({ id: `harness:style:${f}`, hub: 'harness', group: 'Output styles', title: name, desc: frontmatter(text).description ?? firstPara(text), badges: settings.outputStyle === name ? ['Active'] : [] });
+}
+for (const [event, entries] of Object.entries(settings.hooks ?? {})) {
+  entries.forEach((e, i) => (e.hooks ?? []).forEach((hk, j) => add({
+    id: `harness:hook:${event}:${i}:${j}`, hub: 'harness', group: 'Hooks',
+    title: (hk.command ?? hk.type ?? event).split('/').pop(), desc: hk.command ?? '',
+    facts: [['Event', event], ['Matcher', e.matcher ?? 'all']],
+  })));
+}
+
+if (args.includes('--offline')) notes.push('Connectors not checked (--offline).');
+else {
+  const out = run('claude', ['mcp', 'list'], 40000);
+  const found = [...out.matchAll(/^(.+?): (.+) - (.+)$/gm)];
+  if (!found.length) notes.push('`claude mcp list` returned nothing, so connectors are missing.');
+  for (const [, raw, url, status] of found) {
+    const label = status.replace(/^[^\w]+/, '');
+    const group = /connected/i.test(label) && !/needs|fail/i.test(label) ? 'Connected' : /needs auth/i.test(label) ? 'Needs authentication' : 'Other';
+    add({ id: `conn:mcp:${raw}`, hub: 'conn', group, title: raw.replace(/^claude\.ai /, ''), desc: label, facts: [['Source', raw.startsWith('claude.ai ') ? 'claude.ai connector' : 'MCP server'], ['URL', url]] });
+  }
+}
+const plugins = json(join(CLAUDE, 'plugins/installed_plugins.json')).plugins ?? {};
+for (const [key, installs] of Object.entries(plugins)) {
+  const on = settings.enabledPlugins?.[key] === true;
+  add({ id: `conn:plugin:${key}`, hub: 'conn', group: on ? 'Plugins (enabled)' : 'Plugins (disabled)', title: key.split('@')[0], desc: key, facts: [['Version', installs[0]?.version ?? '?'], ['Scope', installs[0]?.scope ?? '?']] });
+}
+
+const projects = join(CLAUDE, 'projects');
+for (const dir of list(projects).sort()) {
+  const label = dir.replace(/^-Users-[^-]+/, '').replace(/^-+/, '') || dir;
+  for (const f of list(join(projects, dir, 'memory')).filter((x) => x.endsWith('.md') && x !== 'MEMORY.md')) {
+    const text = read(join(projects, dir, 'memory', f));
+    const fm = frontmatter(text);
+    const n = { id: `memory:${dir}:${f}`, hub: 'memory', group: label, title: fm.name ?? f, desc: fm.description ?? '', facts: [['Type', fm.type ?? 'unknown']], lines: [clip(body(text).trim(), 600)] };
+    add(n);
+    if (fm.type === 'user') add({ ...n, id: `me:memory:${dir}:${f}`, hub: 'me', group: 'From memory' });
+  }
+}
+
+const data = { built: new Date().toISOString(), hubs, nodes, notes };
+const payload = JSON.stringify(data).replace(/</g, '\\u003c');
+const html = TEMPLATE().replace('/*DATA*/', () => payload);
+writeFileSync(OUT, html);
+console.log(`Wrote ${OUT}: ${hubs.map((h) => `${h.title} ${nodes.filter((n) => n.hub === h.id).length}`).join(', ')}`);
+if (!args.includes('--no-open') && process.platform === 'darwin') run('open', [OUT]);
+
+function TEMPLATE() {
+  return String.raw`<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIOS map</title>
+<style>
+:root{color-scheme:light dark;--bg:oklch(97.5% .008 85);--surface:oklch(99% .004 85);--ink:oklch(24% .02 60);--muted:oklch(46% .02 60);--line:oklch(84% .012 80);--accent:oklch(50% .14 35);accent-color:var(--accent);scrollbar-color:var(--line) transparent}
+@media(prefers-color-scheme:dark){:root{--bg:oklch(19% .012 60);--surface:oklch(24% .014 60);--ink:oklch(93% .01 80);--muted:oklch(72% .015 80);--line:oklch(36% .015 70);--accent:oklch(76% .13 55)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+::selection{background:color-mix(in oklch,var(--accent) 30%,transparent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3{text-wrap:balance;margin:0;line-height:1.2}
+header{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:2}
+.brand{border:0;background:none;font-weight:700;font-size:16px;padding:8px 4px;min-height:44px}
+.search{flex:1;min-width:0;max-width:420px;margin-left:auto;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 120px}
+.back{border:1px solid var(--line);background:var(--surface);border-radius:8px;min-height:44px;padding:0 14px}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.count{color:var(--muted)}
+.stage{position:relative;aspect-ratio:16/10;min-height:460px}
+.stage svg{position:absolute;inset:0;width:100%;height:100%}
+.stage line{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:4 4;vector-effect:non-scaling-stroke;opacity:.5}
+.stage line.on{stroke:var(--accent);opacity:1}
+.center,.hub{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,calc(-50% + var(--lift,0px)));text-align:center;border:1px solid var(--line);border-radius:28px;padding:18px 20px}
+.center{--x:50%;--y:50%;background:var(--surface);width:190px}
+.center h1{font-size:28px}
+.center p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.hub{width:210px;background:color-mix(in oklch,var(--surface),oklch(70% .13 var(--h)) 24%);border-color:color-mix(in oklch,var(--line),oklch(60% .13 var(--h)) 40%)}
+.hub b{display:block;font-size:17px}
+.hub .n{display:block;font-size:26px;font-weight:700;margin:2px 0}
+.hub small{display:block;color:var(--muted);line-height:1.35}
+.hub:hover,.hub:focus-visible{--lift:-4px}
+.group{margin:0 0 24px}
+.group h2{font-size:14px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.chip{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;min-height:44px;overflow-wrap:anywhere}
+.chip:hover{border-color:var(--accent)}
+.chip small{display:block;color:var(--muted);margin-top:2px}
+.chip.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.empty{color:var(--muted)}
+#scrim{position:fixed;inset:0;z-index:3}
+#panel{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--surface);border-left:1px solid var(--line);padding:20px;overflow:auto;box-shadow:-8px 0 32px oklch(0% 0 0/.12)}
+#panel[hidden],#scrim[hidden],#tray[hidden]{display:none}
+#panel h2{font-size:22px;margin:4px 0 8px;overflow-wrap:anywhere}
+#panel .kind{color:var(--muted);font-size:13px}
+#panel h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 6px}
+#panel ul{margin:0;padding-left:18px}
+#panel li{margin:2px 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0}
+dt{color:var(--muted)}
+dd{margin:0;overflow-wrap:anywhere}
+.badge{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:99px;padding:1px 10px;font-size:12px;margin:0 6px 6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:44px;padding:0 14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.link{border:0;background:none;color:var(--accent);text-decoration:underline;text-underline-offset:3px;padding:4px 0;min-height:32px;text-align:left}
+#tray{position:fixed;z-index:3;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--surface);border-top:1px solid var(--line)}
+
+.wrap{display:contents}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{text-align:left;vertical-align:top;padding:10px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{color:var(--muted);font-weight:600;width:20%}
+footer{max-width:1100px;margin:0 auto;padding:0 16px 24px;color:var(--muted);font-size:13px}
+@media(max-width:719px){
+.stage{aspect-ratio:auto;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stage svg{display:none}
+.center,.hub{position:static;transform:none;width:auto}
+.center{grid-column:1/-1}
+.hub{text-align:left;min-height:44px}
+#panel{top:auto;left:0;width:100%;max-height:78vh;border-left:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0}
+.chips{grid-template-columns:1fr}
+.link{min-height:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+.hub,.center{transition:transform .18s ease-out,border-color .18s}
+.stage line{transition:stroke .18s,opacity .18s}
+.chip{transition:border-color .15s}
+main.enter>*{animation:rise .22s ease-out}
+#panel{animation:slide .2s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+@keyframes slide{from{opacity:0;transform:translateX(24px)}}
+@media(max-width:719px){#panel{animation-name:sheet}@keyframes sheet{from{opacity:0;transform:translateY(24px)}}}
+}
+</style>
+</head>
+<body>
+<header>
+  <button class="brand" id="home" type="button">AIOS map</button>
+  <input class="search" id="q" type="search" placeholder="Search everything ( / )" aria-label="Search everything">
+</header>
+<main id="main"></main>
+<footer id="foot"></footer>
+<div id="scrim" hidden></div>
+<aside id="panel" role="dialog" aria-modal="true" aria-label="Details" hidden></aside>
+<div id="tray" hidden></div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var byId = Object.create(null), hubById = Object.create(null);
+  D.nodes.forEach(function (n) { byId[n.id] = n; });
+  D.hubs.forEach(function (x) { hubById[x.id] = x; });
+  var S = { q: '', open: null, pins: [], cmp: false };
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+
+  function h(tag, a) {
+    var e = document.createElement(tag);
+    Object.keys(a || {}).forEach(function (k) {
+      var v = a[k];
+      if (k === 'class') e.className = v;
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+    });
+    [].slice.call(arguments, 2).flat(Infinity).forEach(function (c) {
+      if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+    });
+    return e;
+  }
+  var count = function (hub) { return D.nodes.filter(function (n) { return n.hub === hub; }).length; };
+  var titles = function (ids) { return ids.map(function (i) { return byId[i].title; }).join(', ') || 'none'; };
+
+  function chip(n) {
+    return h('button', { class: 'chip' + (S.open === n.id ? ' on' : ''), type: 'button', 'data-id': n.id, onclick: function () { openNode(n.id); } },
+      n.title, n.desc ? h('small', {}, n.desc.length > 90 ? n.desc.slice(0, 89) + '…' : n.desc) : null);
+  }
+
+  function groups(ns) {
+    var order = [], map = {};
+    ns.forEach(function (n) { if (!map[n.group]) { map[n.group] = []; order.push(n.group); } map[n.group].push(n); });
+    return order.map(function (g) {
+      return h('section', { class: 'group' }, h('h2', {}, g + ' (' + map[g].length + ')'), h('div', { class: 'chips' }, map[g].map(chip)));
+    });
+  }
+
+  function overview() {
+    var stage = h('div', { class: 'stage' });
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    stage.append(svg);
+    stage.append(h('div', { class: 'center' }, h('h1', {}, 'AIOS'), h('p', {}, D.nodes.length + ' things, built from disk')));
+    D.hubs.forEach(function (hb, i) {
+      var a = (-90 + i * 360 / D.hubs.length) * Math.PI / 180;
+      var x = 50 + 37 * Math.cos(a), y = 50 + 38 * Math.sin(a);
+      var ln = document.createElementNS(NS, 'line');
+      Object.entries({ x1: 50, y1: 50, x2: x, y2: y }).forEach(function (kv) { ln.setAttribute(kv[0], kv[1]); });
+      svg.append(ln);
+      var on = function () { ln.classList.add('on'); }, off = function () { ln.classList.remove('on'); };
+      stage.append(h('button', {
+        class: 'hub', type: 'button', style: '--x:' + x + '%;--y:' + y + '%;--h:' + hb.hue, 'aria-label': hb.title + ', ' + count(hb.id) + ' items',
+        onclick: function () { go(hb.id); }, onmouseenter: on, onmouseleave: off, onfocus: on, onblur: off
+      }, h('b', {}, hb.title), h('span', { class: 'n' }, String(count(hb.id))), h('small', {}, hb.blurb)));
+    });
+    return stage;
+  }
+
+  function hubView(id) {
+    var hb = hubById[id], ns = D.nodes.filter(function (n) { return n.hub === id; });
+    return h('div', {}, h('div', { class: 'top' }, h('button', { class: 'back', type: 'button', onclick: function () { go(''); } }, '← Map'),
+      h('h1', {}, hb.title), h('span', { class: 'count' }, String(ns.length))),
+      ns.length ? groups(ns) : h('p', { class: 'empty' }, 'Nothing found for this hub.'));
+  }
+
+  function results() {
+    var q = S.q.toLowerCase();
+    var ns = D.nodes.filter(function (n) { return (n.title + ' ' + n.desc + ' ' + n.group + ' ' + n.lines.join(' ')).toLowerCase().indexOf(q) >= 0; });
+    return h('div', {}, h('div', { class: 'top' }, h('h1', {}, 'Search'), h('span', { class: 'count' }, ns.length + ' matches')),
+      D.hubs.map(function (hb) {
+        var m = ns.filter(function (n) { return n.hub === hb.id; });
+        return m.length ? h('section', { class: 'group' }, h('h2', {}, hb.title + ' (' + m.length + ')'), h('div', { class: 'chips' }, m.map(chip))) : null;
+      }), ns.length ? null : h('p', { class: 'empty' }, 'No matches.'));
+  }
+
+  function compare() {
+    var a = byId[S.pins[0]], b = byId[S.pins[1]];
+    var both = function (k) { return a[k].filter(function (x) { return b[k].indexOf(x) >= 0; }); };
+    var keys = [];
+    a.facts.concat(b.facts).forEach(function (f) { if (keys.indexOf(f[0]) < 0) keys.push(f[0]); });
+    var fact = function (n, k) { var f = n.facts.filter(function (x) { return x[0] === k; })[0]; return f ? f[1] : '-'; };
+    var row = function (l, x, y) { return h('tr', {}, h('th', {}, l), h('td', {}, x), h('td', {}, y)); };
+    return h('div', {}, h('div', { class: 'top' }, h('button', { class: 'back', type: 'button', onclick: function () { S.cmp = false; render(); } }, '← Back'), h('h1', {}, 'Compare')),
+      h('table', {}, h('tr', {}, h('th', {}), h('th', {}, a.title), h('th', {}, b.title)),
+        row('Where', hubById[a.hub].title, hubById[b.hub].title),
+        row('Description', a.desc || '-', b.desc || '-'),
+        keys.map(function (k) { return row(k, fact(a, k), fact(b, k)); }),
+        row('Calls', titles(a.calls), titles(b.calls)),
+        row('Called by', titles(a.by), titles(b.by)),
+        row('Both call', titles(both('calls')), ''),
+        row('Both called by', titles(both('by')), '')));
+  }
+
+  function render() {
+    var hub = hubById[location.hash.slice(1)] ? location.hash.slice(1) : '';
+    var m = $('main');
+    var view = S.q ? 'results' : S.cmp && S.pins.length === 2 ? 'compare' : hub || 'overview';
+    // Animate only on a view change: search re-renders on every keystroke.
+    m.classList.toggle('enter', m.dataset.view !== view);
+    m.dataset.view = view;
+    m.replaceChildren(view === 'results' ? results() : view === 'compare' ? compare() : hub ? hubView(hub) : overview());
+    var f = $('foot');
+    f.replaceChildren(h('span', {}, 'Built ' + new Date(D.built).toLocaleString() + '. Regenerate: node harness/map/build.mjs. '), D.notes.join(' '));
+    renderTray();
+  }
+
+  function renderTray() {
+    var t = $('tray');
+    t.hidden = !S.pins.length;
+    t.replaceChildren(h('div', { class: 'wrap' }, h('span', {}, 'Compare:'), S.pins.map(function (id) {
+      return h('button', { class: 'btn', type: 'button', 'aria-label': 'Remove ' + byId[id].title, onclick: function () { togglePin(id); } }, byId[id].title + ' ×');
+    }), S.pins.length === 2 ? h('button', { class: 'btn primary', type: 'button', onclick: function () { S.cmp = true; closePanel(); render(); } }, 'Compare') : h('span', { class: 'count' }, 'pick one more')));
+  }
+
+  function list(title, ids) {
+    return ids.length ? [h('h3', {}, title), h('div', {}, ids.map(function (i) {
+      return h('div', {}, h('button', { class: 'link', type: 'button', onclick: function () { openNode(i); } }, byId[i].title));
+    }))] : [];
+  }
+
+  function renderPanel() {
+    var p = $('panel'), n = byId[S.open];
+    p.hidden = $('scrim').hidden = !n;
+    $('main').inert = !!n;
+    if (!n) { p.replaceChildren(); return; }
+    var pinned = S.pins.indexOf(n.id) >= 0;
+    p.replaceChildren(h('div', { class: 'wrap' },
+      h('div', { class: 'kind' }, hubById[n.hub].title + (n.group === hubById[n.hub].title ? '' : ' · ' + n.group)),
+      h('h2', {}, n.title),
+      n.badges.map(function (b) { return h('span', { class: 'badge' }, b); }),
+      n.desc ? h('p', {}, n.desc) : null,
+      n.facts.length ? h('dl', {}, n.facts.map(function (f) { return [h('dt', {}, f[0]), h('dd', {}, f[1])]; })) : null,
+      n.lines.length ? [h('h3', {}, 'Contents'), h('ul', {}, n.lines.map(function (l) { return h('li', {}, l); }))] : null,
+      list('Calls', n.calls), list('Called by', n.by),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', type: 'button', onclick: function () { togglePin(n.id); } }, pinned ? 'Unpin from compare' : 'Pin to compare'),
+        h('button', { class: 'btn', type: 'button', id: 'close', onclick: closePanel }, 'Close'))));
+  }
+
+  // Panel changes only mark the selected chip: re-rendering main would replay its entrance animation.
+  function markOn() {
+    document.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', c.getAttribute('data-id') === S.open); });
+  }
+  function openNode(id) { S.open = id; renderPanel(); markOn(); $('close').focus(); }
+  function closePanel() {
+    var id = S.open;
+    S.open = null; renderPanel(); markOn();
+    var el = id && [].slice.call(document.querySelectorAll('.chip')).filter(function (c) { return c.getAttribute('data-id') === id; })[0];
+    if (el) el.focus();
+  }
+  function togglePin(id) {
+    var i = S.pins.indexOf(id), wasCmp = S.cmp;
+    if (i >= 0) S.pins.splice(i, 1); else if (S.pins.length < 2) S.pins.push(id); else S.pins = [S.pins[1], id];
+    if (S.pins.length < 2) S.cmp = false;
+    renderPanel(); renderTray();
+    if (wasCmp) render();
+  }
+  // A changed hash re-renders through hashchange; an unchanged one needs the explicit render.
+  function go(hub) {
+    S.cmp = false; S.q = ''; $('q').value = '';
+    if (location.hash.slice(1) === hub) render(); else location.hash = hub;
+  }
+
+  $('home').addEventListener('click', function () { go(''); });
+  $('scrim').addEventListener('click', closePanel);
+  $('q').addEventListener('input', function (e) { S.q = e.target.value.trim(); render(); });
+  window.addEventListener('hashchange', render);
+  document.addEventListener('keydown', function (e) {
+    var typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    if (e.key === '/' && !typing) { e.preventDefault(); $('q').focus(); }
+    else if (e.key === 'Escape') {
+      if (S.open) closePanel();
+      else if (S.q) { S.q = ''; $('q').value = ''; render(); }
+      else if (S.cmp) { S.cmp = false; render(); }
+      else if (location.hash.length > 1) go('');
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
+`;
+}
