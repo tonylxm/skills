@@ -136,7 +136,7 @@ const plugins = json(join(CLAUDE, 'plugins/installed_plugins.json')).plugins ?? 
 for (const [key, installs] of Object.entries(plugins)) {
   const on = settings.enabledPlugins?.[key] === true;
   const homepage = json(join(installs[0]?.installPath ?? '', '.claude-plugin/plugin.json')).homepage ?? '';
-  add({ id: `conn:plugin:${key}`, hub: 'conn', group: on ? 'Plugins (enabled)' : 'Plugins (disabled)', title: key.split('@')[0], desc: key, domain: domainOf(homepage), facts: [['Version', installs[0]?.version ?? '?'], ['Scope', installs[0]?.scope ?? '?']] });
+  add({ id: `conn:plugin:${key}`, hub: 'conn', group: on ? 'Plugins (enabled)' : 'Plugins (disabled)', title: key.split('@')[0], desc: key, domain: domainOf(homepage), facts: [['Version', installs[0]?.version ?? '?'], ['Scope', installs[0]?.scope ?? '?'], ...(homepage ? [['Homepage', homepage]] : [])] });
 }
 
 // Icons sit in a cache outside the repo, so rebuilds do not refetch and --offline still shows them.
@@ -168,7 +168,7 @@ if (!args.includes('--offline')) {
   missing.forEach((d, i) => { if (got[i]) icons[d] = got[i]; });
   if (got.some(Boolean)) writeFileSync(iconCache, JSON.stringify(icons));
 }
-for (const n of nodes) if (n.domain) { n.icon = icons[n.domain] ?? null; n.facts.push(['Site', n.domain]); }
+for (const n of nodes) if (n.domain) { n.icon = icons[n.domain] ?? null; n.facts.push(['Site', `https://${n.domain}`]); }
 
 const projects = join(CLAUDE, 'projects');
 for (const dir of list(projects).sort()) {
@@ -268,6 +268,7 @@ img.ico{background:oklch(97% 0 0);padding:2px}
 #panel[hidden],#tray[hidden]{display:none}
 #panel h2{font-size:22px;overflow-wrap:anywhere}
 #panel .kind{color:var(--muted);font-size:13px}
+#panel a{color:var(--accent);text-underline-offset:3px;overflow-wrap:anywhere}
 #panel h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 6px}
 #panel ul{margin:0;padding-left:18px}
 #panel li{margin:2px 0}
@@ -499,6 +500,15 @@ main.enter>*{animation:rise .22s ease-out}
   }
   function togglePinFor(id) { return function () { togglePin(id); }; }
 
+  // Only http(s) URLs become links, built as DOM nodes so page text is never parsed as HTML.
+  function linkify(text) {
+    return String(text).split(/(https?:\/\/[^\s<>"')]+)/).map(function (part, i) {
+      if (i % 2 === 0) return part;
+      var url = part.replace(/[.,;:!?]+$/, ''), tail = part.slice(url.length);
+      return [h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, url), tail];
+    });
+  }
+
   function renderPanel() {
     var p = $('panel'), n = byId[S.open];
     document.body.classList.toggle('has-panel', !!n);
@@ -522,9 +532,9 @@ main.enter>*{animation:rise .22s ease-out}
           iconBtn('pin', pinned ? 'Unpin from compare' : 'Pin to compare', PIN, togglePinFor(n.id), pinned),
           iconBtn('close', 'Close', X, closePanel))),
       n.badges.map(function (b) { return h('span', { class: 'badge' }, b); }),
-      n.desc ? h('p', {}, n.desc) : null,
-      n.facts.length ? h('dl', {}, n.facts.map(function (f) { return [h('dt', {}, f[0]), h('dd', {}, f[1])]; })) : null,
-      n.lines.length ? [h('h3', {}, 'Contents'), h('ul', {}, n.lines.map(function (l) { return h('li', {}, l); }))] : null,
+      n.desc ? h('p', {}, linkify(n.desc)) : null,
+      n.facts.length ? h('dl', {}, n.facts.map(function (f) { return [h('dt', {}, f[0]), h('dd', {}, linkify(f[1]))]; })) : null,
+      n.lines.length ? [h('h3', {}, 'Contents'), h('ul', {}, n.lines.map(function (l) { return h('li', {}, linkify(l)); }))] : null,
       list('Calls', n.calls), list('Called by', n.by)));
   }
 
