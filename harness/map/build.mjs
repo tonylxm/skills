@@ -193,6 +193,7 @@ function TEMPLATE() {
   return String.raw`<!doctype html>
 <html lang="en">
 <head>
+<script>try{var t=localStorage.getItem('aios-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIOS map</title>
@@ -200,8 +201,11 @@ function TEMPLATE() {
 /* Tokens copied from @tonylxm/tactile v0.1.4. The registry is React and Tailwind, this page is plain HTML, so keep them in sync by hand. */
 :root{--ease-out:cubic-bezier(.23,1,.32,1);--ease-slide:cubic-bezier(.32,.72,0,1);--ease-spring:ease-out;--duration-press:140ms;--duration-release:200ms;--duration-fast:150ms;--duration-slide:280ms;--press-scale:.97;--raised-highlight:inset 0 1px 0 rgb(255 255 255/.2);--raised-highlight-pressed:inset 0 1px 0 rgb(255 255 255/0);--raised-shadow:0 1px 1px rgb(0 0 0/.1),0 2px 4px -1px rgb(0 0 0/.14);--raised-shadow-pressed:0 0 0 rgb(0 0 0/.1),0 1px 1px -1px rgb(0 0 0/.1)}
 @supports (transition-timing-function:linear(0,1)){:root{--ease-spring:linear(0,.22 8%,.72 20%,1.04 34%,1.07 40%,.98 56%,1.01 72%,1)}}
-:root{color-scheme:light dark;--bg:oklch(97.5% .008 85);--surface:oklch(99% .004 85);--ink:oklch(24% .02 60);--muted:oklch(46% .02 60);--line:oklch(84% .012 80);--accent:oklch(50% .14 35);accent-color:var(--accent);scrollbar-color:var(--line) transparent}
-@media(prefers-color-scheme:dark){:root{--bg:oklch(19% .012 60);--surface:oklch(24% .014 60);--ink:oklch(93% .01 80);--muted:oklch(72% .015 80);--line:oklch(36% .015 70);--accent:oklch(76% .13 55);--raised-highlight:inset 0 1px 0 rgb(255 255 255/.08);--raised-shadow:0 1px 1px rgb(0 0 0/.4),0 2px 6px -1px rgb(0 0 0/.5);--raised-shadow-pressed:0 0 0 rgb(0 0 0/.4),0 1px 1px -1px rgb(0 0 0/.4)}}
+:root{color-scheme:light dark;--sun-s:1;--sun-r:0deg;--moon-s:0;--moon-r:90deg;--bg:oklch(97.5% .008 85);--surface:oklch(99% .004 85);--ink:oklch(24% .02 60);--muted:oklch(46% .02 60);--line:oklch(84% .012 80);--accent:oklch(50% .14 35);accent-color:var(--accent);scrollbar-color:var(--line) transparent}
+/* Follows the system until the header toggle sets data-theme (same model as Milly). The dark tokens appear twice because CSS cannot share them across a media query and an attribute. */
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:oklch(19% .012 60);--surface:oklch(24% .014 60);--ink:oklch(93% .01 80);--muted:oklch(72% .015 80);--line:oklch(36% .015 70);--accent:oklch(76% .13 55);--raised-highlight:inset 0 1px 0 rgb(255 255 255/.08);--raised-shadow:0 1px 1px rgb(0 0 0/.4),0 2px 6px -1px rgb(0 0 0/.5);--raised-shadow-pressed:0 0 0 rgb(0 0 0/.4),0 1px 1px -1px rgb(0 0 0/.4);--sun-s:0;--sun-r:-90deg;--moon-s:1;--moon-r:0deg}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:oklch(19% .012 60);--surface:oklch(24% .014 60);--ink:oklch(93% .01 80);--muted:oklch(72% .015 80);--line:oklch(36% .015 70);--accent:oklch(76% .13 55);--raised-highlight:inset 0 1px 0 rgb(255 255 255/.08);--raised-shadow:0 1px 1px rgb(0 0 0/.4),0 2px 6px -1px rgb(0 0 0/.5);--raised-shadow-pressed:0 0 0 rgb(0 0 0/.4),0 1px 1px -1px rgb(0 0 0/.4);--sun-s:0;--sun-r:-90deg;--moon-s:1;--moon-r:0deg}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
 ::selection{background:color-mix(in oklch,var(--accent) 30%,transparent)}
@@ -245,6 +249,17 @@ img.ico{background:oklch(97% 0 0);padding:2px}
 .mono{display:grid;place-items:center;font-size:12px;font-weight:700;background:color-mix(in oklch,var(--surface),oklch(70% .13 var(--h)) 40%)}
 .ttl{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
 .ttl h2{margin:0}
+.phead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.acts{display:flex;gap:2px;margin:-8px -10px 0 0;flex:none}
+.icon-btn{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:4px;background:none;color:var(--muted);flex:none}
+.icon-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn[aria-pressed=true]#pin{color:var(--accent)}
+.icon-btn[aria-pressed=true]#pin svg{fill:color-mix(in oklch,currentColor 25%,transparent)}
+@media(hover:hover) and (pointer:fine){.icon-btn:hover{color:var(--ink);background:color-mix(in oklch,var(--surface),var(--ink) 8%)}}
+.swap{position:relative;width:18px;height:18px}
+.swap .i{position:absolute;inset:0;display:grid;place-items:center}
+.swap .sun{transform:scale(var(--sun-s)) rotate(var(--sun-r))}
+.swap .moon{transform:scale(var(--moon-s)) rotate(var(--moon-r))}
 .chip:hover{border-color:var(--accent)}
 .chip small{display:block;color:var(--muted);margin-top:2px}
 .chip.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -260,7 +275,6 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0}
 dt{color:var(--muted)}
 dd{margin:0;overflow-wrap:anywhere}
 .badge{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:4px;padding:1px 10px;font-size:12px;margin:0 6px 6px 0}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .btn{border:1px solid var(--line);background:var(--bg);border-radius:4px;min-height:44px;padding:0 14px;box-shadow:var(--raised-highlight),var(--raised-shadow)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 .btn:active{background:color-mix(in oklch,var(--bg),black 7%);box-shadow:var(--raised-highlight-pressed),var(--raised-shadow-pressed)}
@@ -290,6 +304,8 @@ footer{max-width:1100px;margin:0 auto;padding:0 16px 24px;color:var(--muted);fon
 .btn{transition:transform var(--duration-release) var(--ease-spring),box-shadow var(--duration-release) var(--ease-out),background-color var(--duration-fast) var(--ease-out)}
 .btn:active{transform:scale(var(--press-scale)) translateY(1px);transition-duration:var(--duration-press)}
 .tab{transition:transform var(--duration-release) var(--ease-spring),color var(--duration-fast)}
+.swap .i{transition:transform 200ms cubic-bezier(.2,.8,.2,1)}
+.icon-btn:active{transform:scale(.92)}
 .tab:active{transform:scale(.96)}
 .pill{transition:transform var(--duration-slide) var(--ease-slide),width var(--duration-slide) var(--ease-slide),opacity var(--duration-fast)}
 .pill.jump{transition:none}
@@ -309,7 +325,8 @@ main.enter>*{animation:rise .22s ease-out}
 <header>
   <div class="bar">
     <button class="brand" id="home" type="button">AIOS map</button>
-    <input class="search" id="q" type="search" placeholder="Search everything ( / )" aria-label="Search everything">
+    <input class="search" id="q" type="search" placeholder="Search ( / )" aria-label="Search everything">
+    <button class="icon-btn" id="theme" type="button" aria-label="Dark theme" title="Dark theme" aria-pressed="false"><span class="swap"><span class="i sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span><span class="i moon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></span></button>
   </div>
   <nav id="tabs" aria-label="Sections" hidden></nav>
 </header>
@@ -472,6 +489,16 @@ main.enter>*{animation:rise .22s ease-out}
     }))] : [];
   }
 
+  var PIN = '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>';
+  var X = '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>';
+  // Static path strings only, never node data.
+  function iconBtn(id, label, paths, onclick, pressed) {
+    var b = h('button', { class: 'icon-btn', type: 'button', id: id, 'aria-label': label, title: label, 'aria-pressed': pressed === undefined ? null : String(pressed), onclick: onclick });
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths + '</svg>';
+    return b;
+  }
+  function togglePinFor(id) { return function () { togglePin(id); }; }
+
   function renderPanel() {
     var p = $('panel'), n = byId[S.open];
     document.body.classList.toggle('has-panel', !!n);
@@ -487,16 +514,18 @@ main.enter>*{animation:rise .22s ease-out}
     p.hidden = false;
     var pinned = S.pins.indexOf(n.id) >= 0;
     p.replaceChildren(h('div', { class: 'wrap' },
-      h('div', { class: 'kind' }, hubById[n.hub].title + (n.group === hubById[n.hub].title ? '' : ' · ' + n.group)),
-      h('div', { class: 'ttl' }, icon(n, 'lg'), h('h2', {}, n.title)),
+      h('div', { class: 'phead' },
+        h('div', {},
+          h('div', { class: 'kind' }, hubById[n.hub].title + (n.group === hubById[n.hub].title ? '' : ' · ' + n.group)),
+          h('div', { class: 'ttl' }, icon(n, 'lg'), h('h2', {}, n.title))),
+        h('div', { class: 'acts' },
+          iconBtn('pin', pinned ? 'Unpin from compare' : 'Pin to compare', PIN, togglePinFor(n.id), pinned),
+          iconBtn('close', 'Close', X, closePanel))),
       n.badges.map(function (b) { return h('span', { class: 'badge' }, b); }),
       n.desc ? h('p', {}, n.desc) : null,
       n.facts.length ? h('dl', {}, n.facts.map(function (f) { return [h('dt', {}, f[0]), h('dd', {}, f[1])]; })) : null,
       n.lines.length ? [h('h3', {}, 'Contents'), h('ul', {}, n.lines.map(function (l) { return h('li', {}, l); }))] : null,
-      list('Calls', n.calls), list('Called by', n.by),
-      h('div', { class: 'row' },
-        h('button', { class: 'btn', type: 'button', onclick: function () { togglePin(n.id); } }, pinned ? 'Unpin from compare' : 'Pin to compare'),
-        h('button', { class: 'btn', type: 'button', id: 'close', onclick: closePanel }, 'Close'))));
+      list('Calls', n.calls), list('Called by', n.by)));
   }
 
   // Panel changes only mark the selected chip: re-rendering main would replay its entrance animation.
@@ -519,7 +548,9 @@ main.enter>*{animation:rise .22s ease-out}
     var i = S.pins.indexOf(id), wasCmp = S.cmp;
     if (i >= 0) S.pins.splice(i, 1); else if (S.pins.length < 2) S.pins.push(id); else S.pins = [S.pins[1], id];
     if (S.pins.length < 2) S.cmp = false;
+    var pinFocus = document.activeElement && document.activeElement.id === 'pin';
     renderPanel(); renderTray();
+    if (pinFocus && $('pin')) $('pin').focus();
     if (wasCmp) render();
   }
   // A changed hash re-renders through hashchange; an unchanged one needs the explicit render.
@@ -528,6 +559,25 @@ main.enter>*{animation:rise .22s ease-out}
     S.open = null; renderPanel();
     if (location.hash.slice(1) === hub) render(); else location.hash = hub;
   }
+
+  var DARK = '(prefers-color-scheme: dark)';
+  function effectiveDark() { var t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia(DARK).matches; }
+  function syncTheme() { $('theme').setAttribute('aria-pressed', String(effectiveDark())); }
+  $('theme').addEventListener('click', function () {
+    var next = effectiveDark() ? 'light' : 'dark';
+    var swap = function () {
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('aios-theme', next); } catch (e) {}
+      syncTheme();
+    };
+    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // A second click mid-transition skips the first, which rejects its promises; the swap still runs.
+      var vt = document.startViewTransition(swap);
+      vt.ready.catch(function () {}); vt.finished.catch(function () {});
+    } else swap();
+  });
+  matchMedia(DARK).addEventListener('change', syncTheme);
+  syncTheme();
 
   $('home').addEventListener('click', function () { go(''); });
   document.addEventListener('click', function (e) {
