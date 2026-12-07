@@ -247,10 +247,10 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 120px}
 img.ico{background:oklch(97% 0 0);padding:2px}
 .ico.lg{width:32px;height:32px;border-radius:4px;margin:0}
 .mono{display:grid;place-items:center;font-size:12px;font-weight:700;background:color-mix(in oklch,var(--surface),oklch(70% .13 var(--h)) 40%)}
-.ttl{display:flex;gap:10px;align-items:center;margin:4px 0 8px}
+.ttl{display:flex;gap:10px;align-items:center;min-width:0}
 .ttl h2{margin:0}
-.phead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.acts{display:flex;gap:2px;margin:-8px -10px 0 0;flex:none}
+.phead{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.acts{display:flex;gap:2px;margin:-6px -10px -6px 0;flex:none}
 .icon-btn{display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:4px;background:none;color:var(--muted);flex:none}
 .icon-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon-btn[aria-pressed=true]#pin{color:var(--accent)}
@@ -267,7 +267,6 @@ img.ico{background:oklch(97% 0 0);padding:2px}
 #panel{position:fixed;z-index:4;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--surface);border-left:1px solid var(--line);padding:20px;overflow:auto;box-shadow:-8px 0 32px oklch(0% 0 0/.12)}
 #panel[hidden],#tray[hidden]{display:none}
 #panel h2{font-size:22px;overflow-wrap:anywhere}
-#panel .kind{color:var(--muted);font-size:13px}
 #panel a{color:var(--accent);text-underline-offset:3px;overflow-wrap:anywhere}
 #panel h3{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:18px 0 6px}
 #panel ul{margin:0;padding-left:18px}
@@ -525,9 +524,7 @@ main.enter>*{animation:rise .22s ease-out}
     var pinned = S.pins.indexOf(n.id) >= 0;
     p.replaceChildren(h('div', { class: 'wrap' },
       h('div', { class: 'phead' },
-        h('div', {},
-          h('div', { class: 'kind' }, hubById[n.hub].title + (n.group === hubById[n.hub].title ? '' : ' · ' + n.group)),
-          h('div', { class: 'ttl' }, icon(n, 'lg'), h('h2', {}, n.title))),
+        h('div', { class: 'ttl' }, icon(n, 'lg'), h('h2', {}, n.title)),
         h('div', { class: 'acts' },
           iconBtn('pin', pinned ? 'Unpin from compare' : 'Pin to compare', PIN, togglePinFor(n.id), pinned),
           iconBtn('close', 'Close', X, closePanel))),
