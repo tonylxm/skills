@@ -129,7 +129,7 @@ Step 2's "solo or team" answer sets the workflow mode. Record it in the PRD and 
 | Deploy | Production on push to `main` | Preview per PR, production on merge |
 
 - **CI:** copy [templates/ci.yml](templates/ci.yml): frozen install, lint and format checks, tests, build. Add a Postgres service once integration tests exist.
-- **Deploy:** production deploys only after green CI, from the `deploy` job in [templates/ci.yml](templates/ci.yml) (`needs: ci`): migrations, `pnpm run deploy`, then a smoke check of the live URL. Workers Builds may stay on for branch previews, with its production deploy on push turned off.
+- **Deploy:** production deploys only after green CI, from the `deploy` job in [templates/ci.yml](templates/ci.yml) (`needs: ci`): migrations, `pnpm run deploy`, then a smoke check of the live URL. First launch of a site: [launch.md](launch.md). Workers Builds may stay on for branch previews, with its production deploy on push turned off.
 
   | Stage | Flow | Who deploys |
   |---|---|---|

@@ -8,6 +8,7 @@ Checked against Astro 7.4 and `@astrojs/sitemap` 3.7 as of November 2026. Confir
 | Head tags | `src/layouts/Layout.astro` | One layout that takes `title`, `description` and `noindex` props and renders title, description, canonical, `og:*` and `twitter:*`. Home page omits `title` and gets the default "Business, what it does" |
 | Canonical | layout | `new URL(Astro.url.pathname.replace(/(\/index)?\.html$/, ''), Astro.site)`. With `build.format: 'file'`, prerendered pathnames end in `.html` (home is `/index.html`), which wouldn't match the sitemap |
 | `lang` | layout | `<html lang="en">` |
+| `www` | Cloudflare | A Workers custom domain covers one hostname. Redirect www to the apex with the zone baseline script: stack-defaults skill, `launch.md` step 10 |
 | Trailing slash | `astro.config.mjs` | `trailingSlash: 'never'` with `build: { format: 'file' }`, so built URLs, canonicals and the sitemap agree |
 | Sitemap | `astro.config.mjs` | `integrations: [sitemap()]` from `@astrojs/sitemap` (writes `sitemap-index.xml`). Leave out noindex pages with `sitemap({ filter: (page) => !page.includes('/thanks') })` |
 | Robots | `src/pages/robots.txt.ts` | A `GET` route returning text: `Allow: /` in production, `Disallow: /` otherwise, plus `Sitemap: <site>/sitemap-index.xml` |
