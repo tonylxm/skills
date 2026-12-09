@@ -21,7 +21,7 @@ Accounts and who owns what: [clients.md](clients.md#accounts). SEO checks: the s
 
 | # | Step | How | Done when |
 |---|---|---|---|
-| 9 | First deploy | `pnpm run deploy`. The placeholder check stops it if step 4 isn't done; `ALLOW_PLACEHOLDERS=1` only when the client accepts placeholders on purpose | Output lists `<domain> (custom domain)` |
+| 9 | First deploy | `pnpm run deploy`. The placeholder check stops it if step 4 isn't done; `pnpm run deploy:draft` (sets `ALLOW_PLACEHOLDERS=1`) only when the client accepts placeholders on purpose. CI never sets it | Output lists `<domain> (custom domain)` |
 | 10 | Zone baseline | `CLOUDFLARE_ZONE_TOKEN=... scripts/cf-zone-baseline.sh <domain>` (this skill's `scripts/`): Always Use HTTPS, proxied `www` record, www → apex 301, DMARC `p=none`. Run with `--dry-run` first | `curl -sI https://www.<domain>/` gives 301 to the apex, `curl -sI http://<domain>/` gives 301 to https |
 | 11 | CI deploys | GitHub → Settings → Secrets and variables → Actions: secrets `CLOUDFLARE_API_TOKEN` ("Edit Cloudflare Workers" template) and `CLOUDFLARE_ACCOUNT_ID`, variable `PRODUCTION_URL=https://<domain>` | The next push to `main` runs the `deploy` job and its curl check passes |
 
