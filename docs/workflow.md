@@ -5,7 +5,8 @@ Summary: no runner and no flow skills. Each skill ends with `Next: <step>`, you 
 ## Chains
 | Scenario | Chain |
 |---|---|
-| Feature | `grill-me` → `to-spec` → `to-tickets` → `implement #N` per ticket (one background session each, max 3 worktrees) → `/simplify` → `/code-review` → `/ship` |
+| Solo feature (roadmap task has acceptance criteria) | `implement <task>` → `/simplify` → `/code-review` → commit to `main`. `grill-me` and `to-spec` (written to `docs/specs/`) only when the task is vague or large |
+| Team feature | `grill-me` → `to-spec` → `to-tickets` → `implement #N` per ticket (one background session each, max 3 worktrees) → `/simplify` → `/code-review` → `/ship` |
 | Bug | `diagnosing-bugs` → `/code-review` → `/ship` |
 | New client site | `grill-me` → `stack-defaults` → `project-starter` → Impeccable (`init`, `document`) → build → Impeccable `polish` and `audit` → `seo` → `browser-e2e` → `/ship` |
 | UI exploration | `prototype` (or Impeccable `generate`) → Impeccable `critique` → pick → `browser-e2e` → `/ship` |
@@ -19,7 +20,7 @@ Summary: no runner and no flow skills. Each skill ends with `Next: <step>`, you 
 A big mid-feature decision (schema, auth): `/advisor opus` from a Sonnet session.
 
 ## Roadmap
-One `docs/ROADMAP.md` per project (template: [project-starter/templates/ROADMAP.md](../project-starter/templates/ROADMAP.md)). Each line is an outcome linked to an issue. `to-spec` and `to-tickets` consume "Next" items, and `retro` proposes the tidy-up of "Done".
+One `docs/ROADMAP.md` per project (template: [project-starter/templates/ROADMAP.md](../project-starter/templates/ROADMAP.md)). Solo: each line is a task with an ID and acceptance criteria, and it is the ticket. Team: each line is an outcome linked to an issue, and `to-spec` and `to-tickets` consume "Next" items, and `retro` proposes the tidy-up of "Done".
 
 ## Models
 | Work | Model |

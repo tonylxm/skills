@@ -27,5 +27,10 @@
 - {Only conventions that tooling doesn't enforce and agents get wrong}
 
 ## Workflow
-- Work comes from GitHub issues: branch `feat|fix|chore/<issue>-<slug>`, one PR that closes the issue, squash-merge once CI is green. Conventional Commits. {Solo: small manual fixes may commit to `main`; a pre-commit hook auto-formats | Team: PRs only}.
+{Solo (default):}
+- A `docs/ROADMAP.md` task (ID plus acceptance criteria) is the ticket: build it with `/implement <task>`, commit to `main`, tick the task. Use a branch + PR only for long unattended runs and parallel tasks. Conventional Commits; a pre-commit hook auto-formats.
+- New ideas go in `TODO.md`, not in scope.
+
+{Team (replace the Solo block):}
+- Work comes from GitHub issues: branch `feat|fix|chore/<issue>-<slug>`, one PR that closes the issue, `/ship`, squash-merge once CI is green. Conventional Commits.
 - New ideas become issues, not scope. Roadmap: `docs/ROADMAP.md`.

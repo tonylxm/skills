@@ -10,7 +10,7 @@ Tony's rules in one place. A repo's `AGENTS.md` overrides this skill. Each fact 
 ## Git
 | Thing | Rule |
 |---|---|
-| Branch | `feat\|fix\|chore/<issue>-<slug>`, e.g. `feat/42-contact-form`. Solo work on `main` follows the repo's Workflow line |
+| Branch | `feat\|fix\|chore/<issue-or-task>-<slug>`, e.g. `feat/42-contact-form` or `feat/21-3-trip-page`. Solo work on `main` follows the repo's Workflow line |
 | Commit | Conventional Commits, imperative, subject ≤72 chars, body says why. Scope is the area or skill name. No `Co-Authored-By` or "Generated with" lines |
 | PR | One concern, roughly ≤400 changed lines. Body from [pull-request-template.md](references/pull-request-template.md), starting `Closes #N`. Squash merge after CI is green. A PR branched from an unpushed branch says so in its body |
 | UI PR | Before/after screenshots or the preview URL. `gh` cannot upload images, so push them to an orphan `pr-assets` branch and link the raw URLs |
