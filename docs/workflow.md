@@ -6,8 +6,8 @@ Summary: no runner and no flow skills. Each skill ends with `Next: <step>`, you 
 | Scenario | Chain |
 |---|---|
 | Solo feature (roadmap task has acceptance criteria) | `implement <task>` → `/simplify` → `/code-review` → commit to `main`. `grill-me` and `to-spec` (written to `docs/specs/`) only when the task is vague or large |
-| Team feature | `grill-me` → `to-spec` → `to-tickets` → `implement #N` per ticket (one background session each, max 3 worktrees) → `/simplify` → `/code-review` → `/ship` |
-| Bug | `diagnosing-bugs` → `/code-review` → `/ship` |
+| Team feature | `grill-me` → `to-spec` → `to-tickets` → `implement #N` per ticket (one background session each, max 3 worktrees) → `/simplify` → `/ship` |
+| Bug | `diagnosing-bugs` → `/ship` |
 | New client site | `grill-me` → `stack-defaults` → `project-starter` → Impeccable (`init`, `document`) → build → Impeccable `polish` and `audit` → `seo` → `browser-e2e` → `/ship` |
 | UI exploration | `prototype` (or Impeccable `generate`) → Impeccable `critique` → pick → `browser-e2e` → `/ship` |
 | Tiny tweak | Edit, `/ship`. No skill fires |
@@ -15,7 +15,9 @@ Summary: no runner and no flow skills. Each skill ends with `Next: <step>`, you 
 | Mechanical change across many files | `/batch` |
 | Recurring check | `/loop` or `/schedule` |
 
-`/ship` commits, pushes, opens a PR if none exists, reviews it and watches it until merged. Use it in Team repos. Solo repos commit to `main` with no PR, so skip it there.
+`/ship` commits, pushes, opens a PR if none exists, reviews it and watches it until merged. Use it in Team repos. Solo repos commit to `main` with no PR: say "commit and push" instead.
+
+`/ship` already reviews, so normal changes skip `/code-review` (risky ones: see Review and ship below). It asks for approval to commit, push and open the PR: wait for the card to render, then click Allow. Observed: when the card was answered too early or the laptop slept, it ran review-only and pushed nothing. Each run starts at review again, so answer any question it asked before typing `/ship` again.
 
 A big mid-feature decision (schema, auth): `/advisor opus` from a Sonnet session.
 
@@ -32,7 +34,7 @@ One `docs/ROADMAP.md` per project (template: [project-starter/templates/ROADMAP.
 ### Review and ship
 | Change | `/code-review` | `/ship` |
 |---|---|---|
-| Normal | Sonnet, default effort | Sonnet |
+| Normal | Solo only, Sonnet, default effort (Team: `/ship` reviews) | Sonnet |
 | Risky (auth, money, data, migrations) | Sonnet, `high`, then `reviewer` agent (Opus) | Sonnet |
 
 `max` and `ultra` only on explicit request (costly, many subagents). `/ship` is mostly git and CI watching, so it doesn't need Opus.

@@ -17,8 +17,8 @@ One chat per step, and each step ends with `Next: <step>`. Parallel work is one 
 | Job | Use |
 | --- | --- |
 | Scope | `grill-me` → `to-spec` → `to-tickets` |
-| Build | `implement` per ticket (`tdd` where it pays) → `/simplify` → `/code-review` → `/ship` |
-| Bugs | `diagnosing-bugs` → `/code-review` → `/ship` |
+| Build | `implement` per ticket (`tdd` where it pays) → `/simplify` → `/ship` (Team) or commit and push (Solo) |
+| Bugs | `diagnosing-bugs` → `/ship` (Team) or commit and push (Solo) |
 | UI | Impeccable, `prototype`, `animation-vocabulary`, `browser-e2e` |
 | Roadmap | `docs/ROADMAP.md` per project (Now / Next / Later / Done) |
 | Improve | `retro` proposes edits to `conventions`, then commit them |
@@ -48,7 +48,7 @@ Don't use `npx skills add` for this repo. Ask your agent to "add `<owner/repo>` 
 | [decision-log](decision-log/SKILL.md) | Record significant decisions as ADRs in `docs/decisions/` | Original |
 | [agents-md](agents-md/SKILL.md) | Write and maintain a lean `AGENTS.md` | Original, based on the agents.md standard and github/awesome-copilot create-agentsmd |
 | **Build** | | |
-| [implement](implement/SKILL.md) | Build a spec or ticket: tdd, then `/simplify` and `/code-review` | Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) |
+| [implement](implement/SKILL.md) | Build a spec or ticket: tdd, then `/simplify` (and `/code-review` in Solo repos) | Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) |
 | [tdd](tdd/SKILL.md) | Red-green-refactor for logic, invariants and regressions | Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) |
 | [diagnosing-bugs](diagnosing-bugs/SKILL.md) | Build a feedback loop first, then hypothesize, fix and clean up | Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) |
 | [codebase-design](codebase-design/SKILL.md) | Deep-module vocabulary, used by tdd | Adapted from [mattpocock/skills](https://github.com/mattpocock/skills) |
